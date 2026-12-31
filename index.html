@@ -152,6 +152,21 @@ dialog{box-shadow:0 20px 70px #02181f33}dialog .stick{padding:9px 16px}
 }
 :read-only{caret-color:transparent}
 :read-write{caret-color:auto}
+#catalogModes{display:flex;gap:2px;background:var(--bg);border-radius:7px;padding:3px;margin-top:10px}
+#catalogModes button{flex:1 0 auto;min-height:28px;background:transparent;border:0;color:var(--sub);padding:3px;font-size:12px;border-radius:5px;white-space:nowrap;box-shadow:none}
+#catalogModes button[aria-pressed=true]{background:var(--paper);box-shadow:0 1px 3px #0001;color:var(--a);font-weight:650}
+#catalogModes button:hover{color:var(--a)}
+#catalog:has(#catalogModes) .stick{padding-bottom:10px}
+.topicBox{margin:0;border-bottom:1px solid var(--bd)}
+.topicBox summary{display:flex;align-items:center;gap:9px;min-height:42px;padding:8px;cursor:pointer;font-size:13px;font-weight:550;line-height:1.35;user-select:none;border-radius:6px;list-style:none}
+.topicBox summary::-webkit-details-marker{display:none}
+.topicBox summary:before{content:'';flex:none;width:6px;height:6px;border:solid var(--sub);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin:0 3px 0 1px}
+.topicBox[open] summary:before{transform:rotate(45deg);border-color:currentColor;margin-top:-3px}
+.topicBox[open] summary{color:var(--a);background:var(--lite)}
+.topicBox summary:hover{background:var(--hover);color:var(--a)}
+.topicBox summary small{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;font-weight:400}
+.topicBox[open]{padding-bottom:5px}
+.topicBox .catalogRow{padding-left:12px}
 </style>
 <header><div class="brand"><div class="brandmark"><svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="white" stroke-width="2.1" stroke-linejoin="round"><path d="M3 9l11-6 11 6-11 6z" fill="#ffffff38"/><path d="M3 14l11 6 11-6M3 19l11 6 11-6"/></svg></div><strong>1F SQL Explorer</strong></div><nav id="nav" aria-label="Разделы"></nav><small class="push local" id="local"></small><button id="theme" class="flat" onclick="theme()"></button></header>
 <main id="main"></main><dialog id="dlg"></dialog><div class="hide" id="toast" role="status"></div>
@@ -196,12 +211,497 @@ $('nav').children[i].scrollIntoView({block:'nearest',inline:'nearest'})
 ;[graph,routes,helper,book][i]();if(restore&&i===0){scale=restore.scale;tx=restore.tx;ty=restore.ty;transform()}if(i!==2)window.scrollTo(0,0)}
 function fullscreenMap(){let el=$('main');el.classList.toggle('wide');let wide=el.classList.contains('wide');$('wideBtn').innerHTML=tool(wide?'close':'expand',wide?'Вернуть панели':'Развернуть схему','fullscreenMap()','flat',true);fit()}
 function graph(){
-$('main').innerHTML='<div class="workbar"><h1>Схема данных</h1><small id="count"></small><div class="actions">'+tool('route','Найти путь','go(1)','primary')+'<i></i>'+tool('save','Сохранить','saveLayout()','flat')+tool('folder','Загрузить','loadLayout()','flat')+tool('sample','Пример','reset()','flat')+tool('trash','Очистить','clearMap()','flat clear',true)+'</div></div><div class="grid"><section class="panel side catalog" id="catalog"><div class="stick"><div class="row"><b>Таблицы</b><small class="push" id="found"></small></div><div class="search">'+icon('search')+'<input type="search" aria-label="Поиск таблицы или поля" class="full" id="search" placeholder="Таблица или поле" oninput="filter=this.value;renderCatalog()" value="'+esc(filter)+'"></div></div><div id="list"></div></section><section class="panel side map"><div class="canvas"><div id="view"><div id="world"></div></div><div class="canvasTools"><div class="legend"><span>Внешний ключ</span><span>По описанию</span></div><div class="zoom">'+tool('minus','Уменьшить','zoom(.83)','flat',true)+'<small id="percent"></small>'+tool('plus','Увеличить','zoom(1.2)','flat',true)+tool('fit','Вписать','fit()','flat',true)+'<div id="wideBtn">'+tool('expand','Развернуть схему','fullscreenMap()','flat',true)+'</div></div></div></div></section><section class="panel side wrap" id="ins"></section></div>';if(preview)previewBar();renderCatalog();draw();fit();bind()}
-function renderCatalog(){if(preview){return exampleList()}let q=filter.toLowerCase().trim(),a=names.filter(n=>[n,fq(n),T[n][1],...T[n][2].map(x=>x[0])].join(' ').toLowerCase().includes(q)).sort((a,b)=>Number(b in nodes)-Number(a in nodes)||Number(b.toLowerCase().startsWith(q))-Number(a.toLowerCase().startsWith(q)))
-$('found').textContent=q?a.length+' / '+names.length:names.length
-let group=''
-$('list').innerHTML=a.map(n=>{let on=n in nodes,heading=on?'На схеме':T[n][3],label=group==heading?'':'<div class="group">'+heading+'</div>';group=heading
-return label+'<button class="item catalogRow '+(selected==n?'active':'')+'" title="'+esc(fq(n)+' — '+T[n][1])+'" onclick="add(\''+n+'\')">'+icon('table',15)+'<span>'+n+'<small>'+esc(T[n][1])+'</small></span>'+icon(on?'check':'plus',14)+'</button>'}).join('')||'<div class="pad"><b>Совпадений нет</b><p>Попробуй часть имени поля.</p>'+btn('Сбросить поиск',"filter=\'\';document.getElementById(\'search\').value=\'\';renderCatalog()")+'</div>'}
+$('main').innerHTML='<div class="workbar"><h1>Схема данных</h1><small id="count"></small><div class="actions">'+tool('route','Найти путь','go(1)','primary')+'<i></i>'+tool('save','Сохранить','saveLayout()','flat')+tool('folder','Загрузить','loadLayout()','flat')+tool('sample','Пример','reset()','flat')+tool('trash','Очистить','clearMap()','flat clear',true)+'</div></div><div class="grid"><section class="panel side catalog" id="catalog"><div class="stick"><div class="row"><b>Таблицы</b><small class="push" id="found"></small></div><div class="search">'+icon('search')+'<input type="search" aria-label="Поиск таблицы или поля" class="full" id="search" placeholder="Тема, таблица, поле" oninput="filter=this.value;this.closest(&quot;.catalog&quot;).scrollTop=0;renderCatalog()" value="'+esc(filter)+'"></div><div id="catalogModes" role="group" aria-label="Вид каталога">'+['По темам','А–Я','На схеме'].map((label,i)=>btn(label,'switchCatalog('+i+')')).join('')+'</div></div><div id="list"></div></section><section class="panel side map"><div class="canvas"><div id="view"><div id="world"></div></div><div class="canvasTools"><div class="legend"><span>Внешний ключ</span><span>По описанию</span></div><div class="zoom">'+tool('minus','Уменьшить','zoom(.83)','flat',true)+'<small id="percent"></small>'+tool('plus','Увеличить','zoom(1.2)','flat',true)+tool('fit','Вписать','fit()','flat',true)+'<div id="wideBtn">'+tool('expand','Развернуть схему','fullscreenMap()','flat',true)+'</div></div></div></div></section><section class="panel side wrap" id="ins"></section></div>';if(preview)previewBar();renderCatalog();draw();fit();bind()}
+const tableTopics={
+ "Задачи": [
+  "DeletedTasks",
+  "ShowTasksFeedExecMainCache",
+  "Task2TaskLinks",
+  "Task2TaskLinksLog",
+  "TaskColor",
+  "TaskCounters",
+  "TaskDataSource",
+  "TaskFormCustomButtons",
+  "TaskFormCustomButtonStates",
+  "TaskHierarchy",
+  "TaskHierarchyDynamicFieldsSettings",
+  "TaskOrderedDateAudit",
+  "TaskRecurrence",
+  "Tasks",
+  "TasksInSubcatXXXDenormalized",
+  "TasksOrderedTimeChangeRequests",
+  "TaskStatusForcedChangesLog",
+  "TasksTrigrams",
+  "TaskStyles",
+  "TasksUsersReactions",
+  "TaskSysParamLog",
+  "TaskTextLog",
+  "TaskUniversalTemplates",
+  "TaskUniversalTemplateSettings",
+  "TaskUniversalTemplatesLocalized",
+  "TaskUniversalTemplatesMatrix",
+  "UserTaskOnlySettings"
+ ],
+ "Исполнители": [
+  "TaskHelpers",
+  "TaskParticipantsHistory",
+  "TaskPerformersLog",
+  "UserProcessAssistant"
+ ],
+ "ДП и значения": [
+  "Address",
+  "AddressProvider",
+  "AddressProviderDadataSettings",
+  "CustomTaskUsedAsEpBlocks",
+  "CustomTaskUsedAsEpBlockSettings",
+  "EpBlockSettingsToBlocks",
+  "ExtParamAddresseesValues",
+  "ExtParamBlocks",
+  "ExtParamHistory",
+  "ExtParamLink",
+  "ExtParamNumberSettings",
+  "ExtParamOptions",
+  "ExtParams",
+  "ExtParamSelectSettings",
+  "ExtParamSelectUserSettings",
+  "ExtParamSelectUsersValues",
+  "ExtParamSelectUsersValuesGroups",
+  "ExtParamSelectUsersValuesOrgUnits",
+  "ExtParamsFileSettings",
+  "ExtParamsInSubcat",
+  "ExtParamsInSubcatToBlocks",
+  "ExtParamStateView",
+  "ExtParamTreeNodes",
+  "ExtParamTroughSettings",
+  "ExtParamValues",
+  "ExtParamValueSelectedTaskFolders",
+  "ExtParamValueSelectedTasks",
+  "ExtParamViewPersonalSettings",
+  "LookupParamAllowedStates",
+  "LookupParamSettings",
+  "TextEpOptions"
+ ],
+ "Табличные ДП": [
+  "ActionButtonsInList",
+  "ExtParamTableCommonSettings",
+  "ExtParamTableSections",
+  "ExtParamTableSettings",
+  "ExtParamTableSettingsInSubcat",
+  "ExtParamTableSettingsInSubcatGroupPermissions",
+  "ExtParamTableSettingsInSubcatStatePermissions",
+  "ExtParamTableTemplate",
+  "ExtParamTableValues"
+ ],
+ "Согласование": [
+  "EqualUsersForSignature",
+  "SignatureAcceptorsByDirector",
+  "SignatureAcceptorsByExtParamValues",
+  "SignatureAcceptorsByOrgStructureType",
+  "SignatureResolutionTypes",
+  "SignatureResolutionTypesSignatures",
+  "Signatures",
+  "SignaturesStates",
+  "TaskSignatureAcceptorsLog",
+  "TaskSignatureFiles",
+  "TaskSignatures",
+  "TaskSignaturesDecisionParams",
+  "TaskSignaturesLog",
+  "TaskSignatureUsers"
+ ],
+ "Статусы и этапы": [
+  "BpRoles",
+  "BpRolesGroups",
+  "BpRolesSteps",
+  "States",
+  "StatesInSubcat",
+  "StatesRoutesActionsWithEP",
+  "StatesRoutesInSubcat",
+  "StatesRoutesSignatures",
+  "StepExtParamRestrictions",
+  "StepLog",
+  "SubcatStateHints"
+ ],
+ "Сотрудники": [
+  "AbsenceTypes",
+  "Locations",
+  "UserAbsenceLog",
+  "UserAssistant",
+  "UserAssistantCategories",
+  "UserCoworkers",
+  "UserDirectors",
+  "UserImgAvatars",
+  "UserInfoExt",
+  "UserNameModes",
+  "Users",
+  "UsersAbsences"
+ ],
+ "Оргструктура": [
+  "OrgStructureAppointment",
+  "OrgStructureType",
+  "OrgStructureUnit",
+  "UserOrgStructureUnit"
+ ],
+ "Группы и роли": [
+  "GroupOnGroupPermissions",
+  "GroupParents",
+  "GroupPermissions",
+  "Groups",
+  "GroupSpecialPermissions",
+  "GroupSubcatNotificatons",
+  "GroupsWorkspacesAdditionalChatSubcategories",
+  "GroupsWorkspacesCategoriesForWorkInCalendar",
+  "GroupTypes",
+  "GroupUsersMembership",
+  "UserGroups",
+  "UserGroupsActual",
+  "UserGroupSettings",
+  "UserGroupSettingsIncludes"
+ ],
+ "Права доступа": [
+  "Actions",
+  "ActionsPacks",
+  "EPRightsDbl",
+  "EPRightsFlat",
+  "EPRightsLkp",
+  "EPRightsMlt",
+  "EPRightsStatesDbl",
+  "EPRightsStatesFlat",
+  "EPRightsStatesLkp",
+  "EPRightsStatesMlt",
+  "ExtParamPermission",
+  "PacksActions",
+  "PacksActionsParameters",
+  "SmartAccess",
+  "SmartAccessForExtParamsInSubcat",
+  "SmartAccessForExtParamsInSubcatView",
+  "SmartAccessSubcategories",
+  "SmartAccessTriggerExtParams",
+  "SmartAccessTriggerGroups",
+  "SmartAccessViewTasks",
+  "SpecialActions",
+  "TaskEntityPermissions",
+  "TaskEntityPermissionsSet"
+ ],
+ "Разделы": [
+  "Categories",
+  "NewsSubcategoriesSettings",
+  "PrefSubcatsForCreate",
+  "Subcategories",
+  "SubcategoriesInclude",
+  "SubcategorySpecialTemplateSettings",
+  "SubcategoryTaskTemplates",
+  "SubcatNotes",
+  "SubcatTickers",
+  "SubcatToResourceSubcat",
+  "SummaryCategories",
+  "SummaryCategoryGroupAccess",
+  "SummaryStates"
+ ],
+ "Чаты и комментарии": [
+  "AutoCommentCache",
+  "ChatRolesGroups",
+  "ChatRolesUsers",
+  "ChatSettings",
+  "CommentColor",
+  "CommentCounters",
+  "CommentLinks",
+  "CommentRecipients",
+  "CommentRecipientsArchive",
+  "Comments",
+  "CommentTaskLinks",
+  "DeletedComments",
+  "EmojiReactions",
+  "EmojiReactionsGroup",
+  "ForwardCommentsLog",
+  "QuickReplies",
+  "UserCommentsTranslated",
+  "UserLentaCommentTypes"
+ ],
+ "Файлы и папки": [
+  "FileActionsLog",
+  "FileActionsLogType",
+  "FileProviders",
+  "FileStorageFiles",
+  "FileStorageFileToCommentLinks",
+  "FileStorageFileToExtParamLinks",
+  "FileStorageFileToTaskLinks",
+  "FileStorageFileVersions",
+  "FileStorageFolderPermissions",
+  "FileStorageFolders",
+  "PreUploadedOnPostTaskFiles",
+  "TikaServiceSettings"
+ ],
+ "Отчёты и фильтры": [
+  "BlockUsedTablesToSourceSubcategories",
+  "ExcelExportLog",
+  "FilterParams",
+  "FilterParamsDependencies",
+  "Filters",
+  "PublicationObjects",
+  "PublicationParameters",
+  "Publications",
+  "Registries",
+  "RegistryColumns",
+  "ReportContextObjects",
+  "ReportFilterLinks",
+  "Reports"
+ ],
+ "Ресурсы и время": [
+  "TaskResourceFactAggregated",
+  "TaskResourceFactEntries",
+  "TaskResourceFactEntriesLog",
+  "TaskResourceFactResolutions",
+  "TaskResourceLockedFactEntries",
+  "TaskResourcePerformers",
+  "TaskResourcePlanEntries",
+  "TaskResourcePlanEntriesLog",
+  "TaskResources",
+  "TaskResourcesLog"
+ ],
+ "Календарь": [
+  "Appointments",
+  "AppointmentTaskSync",
+  "CalDavProviders",
+  "Calendars",
+  "FreeBusyStatus",
+  "ProductionCalendarEx",
+  "RecurrenceInfos",
+  "SchedulerCategories",
+  "SchedulerSettings",
+  "TimeZoneInfo"
+ ],
+ "Опросы": [
+  "Polls",
+  "PollsQuestions",
+  "PollsQuestionsAnswersOptions",
+  "PollsResponses",
+  "SurveyQuestions",
+  "SurveyResultQuestions",
+  "SurveyResults",
+  "Surveys"
+ ],
+ "Электронная подпись": [
+  "CryptoProCertificationCenters",
+  "DSSCryptoProCredentials",
+  "DSSCryptoProTransactionLogs",
+  "EdocumentSbisLink",
+  "EdsDSSFileInfo",
+  "EdsExternalRequests",
+  "EdsExternalUserInfo",
+  "EdsExternalUsers",
+  "EdsFileInfo",
+  "PayControlGroups",
+  "PayControlServiceCredentials",
+  "SbisCredentials"
+ ],
+ "Почта": [
+  "EmailAddressBooks",
+  "EmailJobReceiveQueueLog",
+  "EmailJobSendQueueLog",
+  "EmailJobSessionLog",
+  "EmailMailBoxes",
+  "EmailMailBoxesFolders",
+  "EmailMailBoxesFoldersSmartPacks",
+  "EmailMailBoxesUsers",
+  "EmailMailBoxesUserSettings",
+  "EmailMailServers",
+  "Emails",
+  "EmailSettings",
+  "EwsFolderPermissions",
+  "EwsFolders",
+  "EwsServiceSettings",
+  "MailProviders",
+  "MailReminder",
+  "MailServerCategory",
+  "MailSubscribers",
+  "MailSubscribersGroups",
+  "MailSubscribersLog",
+  "MailTemplates"
+ ],
+ "Уведомления": [
+  "PushDeviceTokens",
+  "PushLog",
+  "PushSettings",
+  "SMSProviders",
+  "SubcatUserNotifications",
+  "UserNotifications",
+  "UserSubcatNotificatons",
+  "UserSubcatTickers",
+  "UserTickers"
+ ],
+ "Звонки и встречи": [
+  "ConferenceRooms",
+  "ConferenceRoomsHistory",
+  "ConferenceRoomsUsers",
+  "JitsiServiceSettings",
+  "PhoneCallsLog",
+  "Rooms",
+  "SipProviders",
+  "TelephonySettings",
+  "UserSipSettings"
+ ],
+ "SMART и события": [
+  "AutomationScriptsLog",
+  "CustomEvents",
+  "CustomQueueActions",
+  "EventsActions",
+  "EventTypes",
+  "EventTypeTemplates",
+  "MessageFlows",
+  "MessageQueue",
+  "MessageQueueLog",
+  "Queues",
+  "SmartExpressions",
+  "SmartExpressionsVersions",
+  "SmartExpressionTestCases",
+  "SmartRecurrence",
+  "SmartScripts",
+  "SmartScriptsVersions"
+ ],
+ "Портал и меню": [
+  "BlockTemplateLinks",
+  "BlockTemplates",
+  "Includes",
+  "MenuItems",
+  "MenuItemTicker",
+  "MenuItemTickerGroup",
+  "PortalBlockIncludes",
+  "PortalGridBlockGroups",
+  "PortalGridBlocks",
+  "PortalGridBlocksFilters",
+  "PortalGridFolders",
+  "PortalGridFoldersBlocks",
+  "PortalGridTemplateGroups",
+  "PortalGridTemplates",
+  "PortalGridUserTemplates",
+  "PortalIncludes",
+  "ShortLinks",
+  "UserFavsFolders",
+  "UserLinks",
+  "UserLinksCustomCounters",
+  "UserMenuItemTickers",
+  "ViewTagsMapping",
+  "ViewTagsTypes"
+ ],
+ "API и интеграции": [
+  "APIBlock",
+  "APIBlockTemplateValue",
+  "APIContainer",
+  "APIContainerTemplateValue",
+  "APIContainerToGroups",
+  "APIFolder",
+  "APIFolderTemplateValue",
+  "APITemplate",
+  "AzureCognitiveServiceCredentials",
+  "DadataServiceCredentials",
+  "DataImport",
+  "DataImportFinishLogs",
+  "DataImportLogs",
+  "DataImportMapping",
+  "DataSourceSettings",
+  "Sync1CEventQueues",
+  "Sync1CLog",
+  "Sync1CUsersMap",
+  "SynchronizationProfiles",
+  "SynchronizationProfilesADSettings",
+  "SyncSettings1C",
+  "UniversalApiServiceSettings",
+  "VectorSearchServiceSettings"
+ ],
+ "Вход и защита": [
+  "AuthenticationProviderGroups",
+  "AuthenticationProviders",
+  "Domains",
+  "DomainUsage",
+  "LoginCodes",
+  "LoginsLog",
+  "MultifactorCredentials",
+  "OAuthServicesSettings",
+  "OpenLDAPServicesCredentials",
+  "PasswordPolicy",
+  "PasswordPolicyGroups",
+  "PersonalAccessTokens",
+  "RadiusServicesCredentials",
+  "RegistrationCodes",
+  "SAMLServicesSettings",
+  "UserADNickHistory",
+  "UserMobilePhoneVerificationInfo"
+ ],
+ "Настройки": [
+  "AdminFormFolders",
+  "AdminForms",
+  "AdminFormSectionColumns",
+  "AdminFormSectionColumnsDeps",
+  "AdminFormSections",
+  "DbaColumns",
+  "DbaObjects",
+  "EnabledMobileAppsBuilds",
+  "EquivalentChars",
+  "Languages",
+  "LocalizedBusinessObjects",
+  "LocalizedBusinessObjectValues",
+  "LocalizedDataObjects",
+  "LocalizedDataObjectValues",
+  "Modules",
+  "PromtContent",
+  "PromtContentSubcat",
+  "ServicesSettings",
+  "Settings",
+  "SettingsCustom",
+  "SystemEnumMembers",
+  "SystemEnums",
+  "UserClientAccessLicense",
+  "UserCounters",
+  "UserMobileAppsSettings",
+  "UserOption",
+  "UserSettings",
+  "UsersNewDefaultSettings",
+  "VersionConfigs"
+ ],
+ "Журналы": [
+  "ActionLog",
+  "ExceptionsLog",
+  "JobLog",
+  "MobileClientStats",
+  "SpacesActionsLog",
+  "TransformationLog",
+  "UserActivityInSystem",
+  "UserCounterLog",
+  "UserViewingHist",
+  "UserWebHistory",
+  "UserWebHistoryLog"
+ ]
+}
+const topicFor=new Map(Object.entries(tableTopics).flatMap(([topic,tables])=>tables.map(n=>[n,topic])))
+const expandedTopics=new Set()
+let catalogMode=0
+function switchCatalog(i){
+ catalogMode=i
+ $('catalog').scrollTop=0
+ renderCatalog()
+}
+function renderCatalog(){
+ if(preview)return exampleList()
+ let q=filter.toLowerCase().trim(),all=names.filter(n=>!q||[n,fq(n),topicFor.get(n),T[n][1],...T[n][2].map(x=>x[0])].join(' ').toLowerCase().includes(q))
+ let visible=catalogMode===2?all.filter(n=>n in nodes):all
+ let modes=$('catalogModes')
+ modes.querySelectorAll('button').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===catalogMode)))
+ $('found').textContent=q||catalogMode===2?visible.length+' / '+(catalogMode===2?Object.keys(nodes).length:names.length):names.length
+ const row=n=>'<button class="item catalogRow '+(selected==n?'active':'')+'" title="'+esc(fq(n)+' — '+T[n][1])+'" onclick="add(\''+n+'\')">'+icon('table',15)+'<span>'+n+'<small>'+esc(T[n][1])+'</small></span>'+icon(n in nodes?'check':'plus',14)+'</button>'
+ let list=$('list')
+ if(q||catalogMode!==0){
+ list.innerHTML=visible.sort((a,b)=>Number(b.toLowerCase().startsWith(q))-Number(a.toLowerCase().startsWith(q))||a.localeCompare(b)).map(row).join('')||
+ '<div class="pad"><b>'+(q?'Совпадений нет':'Схема пуста')+'</b><p>'+(catalogMode===2?'Для поиска по всем таблицам открой темы.':'Попробуй часть имени таблицы или поля.')+'</p>'+(catalogMode===2?btn('По темам','switchCatalog(0)','mini'):'')+(q?btn('Сбросить поиск',"filter=String();document.getElementById(&quot;search&quot;).value=filter;renderCatalog()",'mini'):'')+'</div>'
+ return
+ }
+ list.innerHTML=Object.entries(tableTopics).map(([topic,tables],i)=>
+ '<details class="topicBox" '+(expandedTopics.has(topic)?'open':'')+'><summary><span>'+esc(topic)+'</span><small>'+tables.length+'</small></summary>'+tables.map(row).join('')+'</details>').join('')
+ list.querySelectorAll('details').forEach((box,i)=>{
+ const topic=Object.keys(tableTopics)[i]
+ box.ontoggle=()=>{if(box.isConnected)box.open?expandedTopics.add(topic):expandedTopics.delete(topic)}
+ })
+}
+
 function fieldButton(n,x,compact=false){let [f,typ,k]=x;return '<button class="field '+(picked?.join('.')==n+'.'+f?'active':'')+'" title="'+esc([f,typ,k].join(' '))+'" onclick="pick(\''+n+'\',\''+f+'\')"><i class="'+(k.includes('PK')?'pk':'fk')+'">'+(k?icon(k.includes('PK')?'key':'link',14):'')+'</i><span>'+f+'</span><small>'+esc(compact&&f.length>9?typ.split('(')[0]:typ)+'</small></button>'}
 function inspector(){let n=selected;if(!n){$('ins').innerHTML='<div class="pad"><h3>Свойства таблицы</h3>Выбери таблицу в каталоге.</div>';return}
 let [p,d,fs]=T[n],a=E.filter(e=>(e[0]==n||e[2]==n)&&e[0]!=e[2]&&!edges.includes(e)).sort((a,b)=>Number(!!(nodes[b[0]]&&nodes[b[2]]))-Number(!!(nodes[a[0]]&&nodes[a[2]]))||a[4]-b[4])
