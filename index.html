@@ -167,6 +167,17 @@ dialog{box-shadow:0 20px 70px #02181f33}dialog .stick{padding:9px 16px}
 .topicBox summary small{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;font-weight:400}
 .topicBox[open]{padding-bottom:5px}
 .topicBox .catalogRow{padding-left:12px}
+
+.topicGroup{display:grid;grid-template-columns:minmax(0,1fr);border-bottom:1px solid var(--bd)}
+.topicGroup details{display:contents}
+.topicGroup summary{grid-row:1;min-height:36px;padding:8px 8px 5px}
+.topicGroup .topicMap{grid-row:2;justify-self:start;margin:0 0 5px 19px;display:flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--a);box-shadow:none;padding:3px 7px;font-size:12px;min-height:24px}
+.topicGroup .topicMap:hover{background:var(--lite)}
+.topicGroup details[open] .catalogRow{grid-column:1}
+.topicView #wires:has(.chosen) g:not(.chosen){opacity:.22}
+.topicView #wires .chosen .edge{stroke:var(--orange);stroke-width:4}
+.topicView #ins code{overflow-wrap:anywhere;white-space:normal}
+.topicView .workbar small{white-space:nowrap}
 </style>
 <header><div class="brand"><div class="brandmark"><svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="white" stroke-width="2.1" stroke-linejoin="round"><path d="M3 9l11-6 11 6-11 6z" fill="#ffffff38"/><path d="M3 14l11 6 11-6M3 19l11 6 11-6"/></svg></div><strong>1F SQL Explorer</strong></div><nav id="nav" aria-label="Разделы"></nav><small class="push local" id="local"></small><button id="theme" class="flat" onclick="theme()"></button></header>
 <main id="main"></main><dialog id="dlg"></dialog><div class="hide" id="toast" role="status"></div>
@@ -208,7 +219,7 @@ $('main').className=i?'page':'editor'
 $('nav').innerHTML=labels.map((s,j)=>btn(icon(['schema','route','chat','book'][j],17)+s,'go('+j+')',i==j?'active':'')).join('')
 $('nav').children[i].setAttribute('aria-current','page')
 $('nav').children[i].scrollIntoView({block:'nearest',inline:'nearest'})
-;[graph,routes,helper,book][i]();if(restore&&i===0){scale=restore.scale;tx=restore.tx;ty=restore.ty;transform()}if(i!==2)window.scrollTo(0,0)}
+;[graph,routes,helper,book][i]();if(restore&&i===0){scale=restore.scale;tx=restore.tx;ty=restore.ty;transform();if(restore.scroll!=null)$('catalog').scrollTop=restore.scroll}if(i!==2)window.scrollTo(0,0)}
 function fullscreenMap(){let el=$('main');el.classList.toggle('wide');let wide=el.classList.contains('wide');$('wideBtn').innerHTML=tool(wide?'close':'expand',wide?'Вернуть панели':'Развернуть схему','fullscreenMap()','flat',true);fit()}
 function graph(){
 $('main').innerHTML='<div class="workbar"><h1>Схема данных</h1><small id="count"></small><div class="actions">'+tool('route','Найти путь','go(1)','primary')+'<i></i>'+tool('save','Сохранить','saveLayout()','flat')+tool('folder','Загрузить','loadLayout()','flat')+tool('sample','Пример','reset()','flat')+tool('trash','Очистить','clearMap()','flat clear',true)+'</div></div><div class="grid"><section class="panel side catalog" id="catalog"><div class="stick"><div class="row"><b>Таблицы</b><small class="push" id="found"></small></div><div class="search">'+icon('search')+'<input type="search" aria-label="Поиск таблицы или поля" class="full" id="search" placeholder="Тема, таблица, поле" oninput="filter=this.value;this.closest(&quot;.catalog&quot;).scrollTop=0;renderCatalog()" value="'+esc(filter)+'"></div><div id="catalogModes" role="group" aria-label="Вид каталога">'+['По темам','А–Я','На схеме'].map((label,i)=>btn(label,'switchCatalog('+i+')')).join('')+'</div></div><div id="list"></div></section><section class="panel side map"><div class="canvas"><div id="view"><div id="world"></div></div><div class="canvasTools"><div class="legend"><span>Внешний ключ</span><span>По описанию</span></div><div class="zoom">'+tool('minus','Уменьшить','zoom(.83)','flat',true)+'<small id="percent"></small>'+tool('plus','Увеличить','zoom(1.2)','flat',true)+tool('fit','Вписать','fit()','flat',true)+'<div id="wideBtn">'+tool('expand','Развернуть схему','fullscreenMap()','flat',true)+'</div></div></div></div></section><section class="panel side wrap" id="ins"></section></div>';if(preview)previewBar();renderCatalog();draw();fit();bind()}
@@ -695,7 +706,7 @@ function renderCatalog(){
  return
  }
  list.innerHTML=Object.entries(tableTopics).map(([topic,tables],i)=>
- '<details class="topicBox" '+(expandedTopics.has(topic)?'open':'')+'><summary><span>'+esc(topic)+'</span><small>'+tables.length+'</small></summary>'+tables.map(row).join('')+'</details>').join('')
+ '<div class="topicGroup"><details class="topicBox" '+(expandedTopics.has(topic)?'open':'')+'><summary><span>'+esc(topic)+'</span><small>'+tables.length+'</small></summary>'+tables.map(row).join('')+'</details><button class="topicMap" title="Показать на схеме · '+esc(topic)+'" onclick="showTopic('+i+')">'+icon('schema',14)+'Показать на схеме</button></div>').join('')
  list.querySelectorAll('details').forEach((box,i)=>{
  const topic=Object.keys(tableTopics)[i]
  box.ontoggle=()=>{if(box.isConnected)box.open?expandedTopics.add(topic):expandedTopics.delete(topic)}
@@ -706,7 +717,7 @@ function fieldButton(n,x,compact=false){let [f,typ,k]=x;return '<button class="f
 function inspector(){let n=selected;if(!n){$('ins').innerHTML='<div class="pad"><h3>Свойства таблицы</h3>Выбери таблицу в каталоге.</div>';return}
 let [p,d,fs]=T[n],a=E.filter(e=>(e[0]==n||e[2]==n)&&e[0]!=e[2]&&!edges.includes(e)).sort((a,b)=>Number(!!(nodes[b[0]]&&nodes[b[2]]))-Number(!!(nodes[a[0]]&&nodes[a[2]]))||a[4]-b[4])
 $('ins').innerHTML='<div class="inshead"><div class="row"><b>Свойства таблицы</b>'+tool('close','Убрать со схемы','removeNode()','flat push',true)+'</div><div class="row name">'+icon('table',18)+'<h2>'+n+'</h2></div><div class="row"><small>'+esc(d)+'</small>'+src(p)+'</div>'+(picked?'<div class="note"><b>'+picked.join('.')+'</b> '+src(field(...picked)[4])+'<br>Выбери связанное поле другой таблицы.</div>':'')+'<div class="seg">'+btn('Поля <small>'+fs.length+'</small>',"detail=\'\';inspect()",detail?'':'active')+btn('Связи <small>'+a.length+'</small>',"detail=\'rel\';inspect()",detail?'active':'')+'</div></div>'+(detail?a.map(e=>btn('<small style="color:'+colors[e[4]]+'">'+levels[e[4]]+' · с. '+e[5]+'</small>'+e[0]+'.'+e[1]+' → '+e[2]+'.'+e[3],'extend('+E.indexOf(e)+')','item')).join('')||'<p class="pad">Нет других связей</p>':fs.map(x=>'<div class="prop">'+fieldButton(n,x)+'<div>'+ (x[2]?'<b class="keylabel">'+x[2]+'</b> ':'')+esc(x[3])+' '+src(x[4])+'</div></div>').join(''));$('ins').scrollTop=0}
-document.addEventListener('keydown',e=>{if(tab||$('dlg').open)return;if(e.key==='Escape'){if(picked){picked=null;return draw()}else if($('main').classList.contains('wide'))return fullscreenMap()}if(preview&&e.key==='Escape'&&!picked&&!$('main').classList.contains('wide')&&!e.defaultPrevented)return go(2);if(!preview&&e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,textarea,select')){e.preventDefault();if($('main').classList.contains('wide'))fullscreenMap();$('search').focus()}})
+document.addEventListener('keydown',e=>{if(tab||$('dlg').open)return;if(e.key==='Escape'){if(picked){picked=null;return draw()}else if($('main').classList.contains('wide'))return fullscreenMap()}if(preview&&e.key==='Escape'&&!picked&&!$('main').classList.contains('wide')&&!e.defaultPrevented)return go(preview.topic?0:2);if(!preview&&e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,textarea,select')){e.preventDefault();if($('main').classList.contains('wide'))fullscreenMap();$('search').focus()}})
 
 
 function inspect(){if(preview){return exampleInspector()}inspector()}
@@ -752,7 +763,7 @@ function clearMap(){closeAll();nodes={};edges=[];selected=null;picked=null;detai
 function add(n){if(n.includes('XXX')){page(3742);return}if(!nodes[n]){let i=0;while(Object.values(nodes).some(([x,y])=>Math.abs(x-i%3*295)<222&&Math.abs(y-Math.floor(i/3)*188)<175))i++;nodes[n]=[i%3*295,Math.floor(i/3)*188]}selected=n;detail='';picked=null;draw();renderCatalog();fit()}
 function removeNode(){sizes.delete(selected);expanded.delete(selected);offsets.delete(selected);edges=edges.filter(e=>e[0]!=selected&&e[2]!=selected);delete nodes[selected];selected=Object.keys(nodes)[0];picked=null;detail='';draw();renderCatalog();fit()}
 function transform(){$('world').style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')';$('percent').textContent=Math.round(100*scale)+'%'}
-function fit(){if(tab)return;let a=Object.keys(nodes).map(n=>$('n_'+n)),x=a.map(el=>el.offsetLeft),y=a.map(el=>el.offsetTop),l=Math.min(...x),t=Math.min(...y),w=Math.max(...a.map(el=>el.offsetLeft+el.offsetWidth))-l,h=Math.max(...a.map(el=>el.offsetTop+el.offsetHeight))-t,v=$('view');if(!a.length){scale=1;tx=ty=0}else{scale=Math.min(1.24,(v.clientWidth-34)/w,(v.clientHeight-32)/h);tx=(v.clientWidth-w*scale)/2-l*scale;ty=(v.clientHeight-h*scale)/2-t*scale}transform()}
+function fit(){if(tab)return;let a=Object.keys(nodes).map(n=>$('n_'+n)),x=a.map(el=>el.offsetLeft),y=a.map(el=>el.offsetTop),l=Math.min(...x),t=Math.min(...y),w=Math.max(...a.map(el=>el.offsetLeft+el.offsetWidth))-l,h=Math.max(...a.map(el=>el.offsetTop+el.offsetHeight))-t,v=$('view');if(!a.length){scale=1;tx=ty=0}else{const reserve=preview?.topic?52:0;scale=Math.min(1.24,(v.clientWidth-34)/w,(v.clientHeight-32-reserve)/h);tx=(v.clientWidth-w*scale)/2-l*scale;ty=(v.clientHeight-reserve-h*scale)/2-t*scale}transform()}
 function zoom(f,x=$('view').clientWidth/2,y=$('view').clientHeight/2){let z=Math.max(.08,Math.min(2.5,scale*f));tx=x-(x-tx)*z/scale;ty=y-(y-ty)*z/scale;scale=z;transform()}
 const sizes=new Map()
 function applySize(n){
@@ -856,14 +867,27 @@ function endpoint(n,f){
  return y
 }
 $('wires').innerHTML=edges.map(([a,f,b,g,l],i)=>{
-let x=nodes[a][0],u=nodes[b][0],y=endpoint(a,f),v=endpoint(b,g),d=u>x?1:-1,c=colorsByLevel[preview?(l===2?1:0):l],aw=$('n_'+a).offsetWidth,bw=$('n_'+b).offsetWidth,near=x<u?x+aw>=u-5:u+bw>=x-5
+let x=nodes[a][0],u=nodes[b][0],y=endpoint(a,f),v=endpoint(b,g),d=u>x?1:-1,c=colorsByLevel[preview&&!preview.topic?(l===2?1:0):l],aw=$('n_'+a).offsetWidth,bw=$('n_'+b).offsetWidth,near=x<u?x+aw>=u-5:u+bw>=x-5
 if(near){d=(x+u)/2>295?-1:1;x+=d>0?aw:0;u+=d>0?bw:0}
 else{x+=d>0?aw:0;u+=d>0?0:bw}
 let z=near?d*44:Math.max(33,Math.abs(u-x)*.47)*d
 let line='M'+x+' '+y+' C'+(x+z)+' '+y+' '+(near?u+z:u-z)+' '+v+' '+u+' '+v
+if(preview?.topic){
+ let lane=18+(i%5)*4
+ if(a===b){
+  let bend=x+d*lane
+  line='M'+x+' '+y+' H'+bend+' V'+v+' H'+u
+ }else if(!near&&Math.abs(u-x)>200){
+  let yy=$('n_'+a).offsetTop+$('n_'+a).offsetHeight+8+(i%4)*5
+  line='M'+x+' '+y+' H'+(x+d*lane)+' V'+yy+' H'+(u-d*lane)+' V'+v+' H'+u
+ }else if(near||Math.abs(y-v)>180){
+  let mid=near?x+d*lane:(x+u)/2+d*(i%7-3)*5
+  line='M'+x+' '+y+' H'+mid+' V'+v+' H'+u
+ }
+}
 let tip='<title>'+a+'.'+f+' = '+b+'.'+g+' · '+(preview?edges[i][6]:levels[l])+'</title>'
 dots+=[[x,y],[u,v]].map(([xx,yy])=>'<circle cx="'+xx+'" cy="'+yy+'" r="3.6" fill="'+c+'" />').join('')
-return '<g onclick="edgeInfo('+i+')"><path fill="none" stroke="transparent" stroke-width="14" style="cursor:pointer" d="'+line+'">'+tip+'</path><path class="edge" stroke="'+c+'" '+((preview?l===2:l===1)?'stroke-dasharray="6 4"':'')+' d="'+line+'">'+tip+'</path></g>'
+return '<g onclick="edgeInfo('+i+')"><path fill="none" stroke="transparent" stroke-width="14" style="cursor:pointer" d="'+line+'">'+tip+'</path><path class="edge" stroke="'+c+'" '+((preview&&!preview.topic?l===2:l===1)?'stroke-dasharray="6 4"':'')+' d="'+line+'">'+tip+'</path></g>'
 }).join('')+dots}
 
 
@@ -1290,15 +1314,79 @@ function diagramPositions(boxes,links){
  for(let k of keys)if(!seen.has(k))out[k]=[320*col++,0]
  return out
 }
+function topicPositions(tables,links){
+ const aspect=Math.min(1.9,Math.max(.7,$('view').clientWidth/$('view').clientHeight))
+ const cols=Math.max(2,Math.round(Math.sqrt(tables.length*aspect*.74)))
+ const cells=tables.map((_,i)=>[i%cols*325,Math.floor(i/cols)*238])
+ const degree=n=>links.filter(e=>e[0]===n||e[2]===n).length
+ const order=tables.slice().sort((a,b)=>degree(b)-degree(a))
+ const pos=Object.fromEntries(order.map((n,i)=>[n,cells[i]]))
+ function cost(){
+  let total=0
+  for(const [a,,b] of links){
+   const dx=Math.abs(pos[a][0]-pos[b][0])/325,dy=Math.abs(pos[a][1]-pos[b][1])/238
+   total+=dx*dx+dy*dy+(dx>1?5:0)+(dx&&dy?1:0)
+  }
+  return total
+ }
+ let best=cost()
+ for(let pass=0;pass<6;pass++){
+  let changed=false
+  for(let i=0;i<order.length;i++)for(let j=i+1;j<order.length;j++){
+   let a=order[i],b=order[j],tmp=pos[a]
+   pos[a]=pos[b];pos[b]=tmp
+   let c=cost()
+   if(c<best){best=c;changed=true}
+   else{pos[b]=pos[a];pos[a]=tmp}
+  }
+  if(!changed)break
+ }
+ return pos
+}
+function showTopic(i){
+ const [topic,tables]=Object.entries(tableTopics)[i]
+ const relations=E.filter(([a,,b])=>tables.includes(a)&&tables.includes(b)).map(e=>[...e.slice(0,6),levels[e[4]]])
+ const boxes={}
+ for(const n of tables){
+  const fields=new Set()
+  for(let [a,f,b,g] of relations){if(a===n)fields.add(f);if(b===n)fields.add(g)}
+  const fs=T[n][2]
+  for(let x of [...fs.filter(x=>x[2].includes('PK')),...fs])if(fields.size<4)fields.add(x[0])
+  boxes[n]={name:n,display:n,source:T[n],fields:[...fields].slice(0,4)}
+ }
+ beginPreview({topic,boxes,relations,positions:topicPositions(tables,relations),scroll:$('catalog').scrollTop})
+}
+function topicBar(){
+ $('main').classList.add('inExample','topicView')
+ document.querySelector('.workbar').innerHTML=tool('back','К моей схеме','go(0)','flat')+'<h1>'+esc(preview.topic)+'</h1><small>'+plural(Object.keys(nodes).length,['таблица','таблицы','таблиц'])+' · '+plural(edges.length,['связь','связи','связей'])+'</small>'
+ $('catalog').innerHTML='<div class="stick"><b>Таблицы темы</b></div><div id="list"></div>'
+ if(!edges.length)document.querySelector('.legend').textContent=''
+}
+function topicList(){
+ $('list').innerHTML=(edges.length?'':'<p class="note">В справочнике нет прямых связей между таблицами этой темы.</p>')+
+ Object.keys(preview.boxes).map(n=>btn(esc(n)+'<small>'+esc(T[n][1])+'</small>',"focusExample('"+n+"')",'item '+(selected===n?'active':''))).join('')
+}
+function topicInspector(){
+ $('wires').querySelector('.chosen')?.classList.remove('chosen')
+ const n=selected,fs=T[n][2]
+ let related=edges.map(([a,f,b,g],i)=>a===n||b===n?btn('<code>'+a+'.'+f+' = '+b+'.'+g+'</code>','edgeInfo('+i+')','item'):'').join('')
+ $('ins').innerHTML='<div class="pad"><h3>'+esc(n)+'</h3><p class="sub">'+esc(T[n][1])+' '+src(T[n][0])+'</p><b>Связи в теме</b></div>'+(related||'<p class="sub pad">Прямых связей в этой теме нет.</p>')+'<div class="pad"><b>Поля · '+fs.length+'</b></div>'+fs.map(x=>'<div class="prop">'+fieldButton(n,x)+'<div>'+esc(x[3])+' '+src(x[4])+'</div></div>').join('')
+ $('ins').scrollTop=0
+}
+
 function showExample(id){
  let info=describeExample(recipes[id])
  reading={id,open:[...document.querySelectorAll('.recipe[open]')].map(x=>x.id.slice(7)),y:scrollY}
- info.old={nodes,edges,selected,picked,detail,filter,expanded:[...expanded],sizes:[...sizes],offsets:[...offsets],scale,tx,ty}
+ beginPreview(info)
+}
+function beginPreview(info){
+ info.old={scroll:info.scroll,nodes,edges,selected,picked,detail,filter,expanded:[...expanded],sizes:[...sizes],offsets:[...offsets],scale,tx,ty}
  preview=info
  closeAll()
- nodes=diagramPositions(info.boxes,info.relations)
+ nodes=info.positions||diagramPositions(info.boxes,info.relations)
  edges=info.relations;selected=Object.keys(nodes)[0];picked=null;detail='';filter=''
  for(let [k,obj] of Object.entries(info.boxes)){
+ if(info.topic){sizes.set(k,[247,0]);continue}
  T[k]=obj.source
  sizes.set(k,[Math.max(238,Math.min(290,104+obj.name.length*7)),0])
  }
@@ -1306,18 +1394,19 @@ function showExample(id){
 }
 function endExample(){
  let old=preview.old
- for(let k of Object.keys(preview.boxes))delete T[k]
+ if(!preview.topic)for(let k of Object.keys(preview.boxes))delete T[k]
  closeAll()
  old.expanded.forEach(k=>expanded.add(k));old.sizes.forEach(([k,x])=>sizes.set(k,x));old.offsets.forEach(([k,x])=>offsets.set(k,x))
  ;({nodes,edges,selected,picked,detail,filter,scale,tx,ty}=old)
  preview=null
 }
 function cardName(k){
- if(!preview)return k
+ if(!preview||preview.topic)return k
  let b=preview.boxes[k]
  return b.name+(b.alias==='perm'?'':' · '+b.display)
 }
 function previewBar(){
+ if(preview.topic)return topicBar()
  document.querySelector('.workbar').innerHTML=tool('back','К примерам','go(2)','flat')+'<h1 title="'+esc(preview.r.title)+'">'+esc(preview.r.title)+'</h1><div class="actions">'+tool('code','Текст SQL','previewSQL()','primary')+'</div>'
  $('main').classList.add('inExample')
  $('catalog').innerHTML='<div class="stick"><b>Схема примера</b></div><div id="list"></div>'
@@ -1325,15 +1414,21 @@ function previewBar(){
 }
 function previewSQL(){sqls=[];modal('<h2>'+esc(preview.r.title)+'</h2><p>'+esc(preview.r.description)+'</p>'+sql(preview.r.sqlText))}
 function exampleList(){
+ if(preview.topic)return topicList()
  $('list').innerHTML='<div class="group">Источники</div>'+Object.entries(preview.boxes).map(([k,b])=>btn(esc(cardName(k))+'<small>'+esc(k==='seed'?'Исходный сотрудник':k==='u2'?'Акцептант':preview.boxes.u2&&k==='u'?'Исполнитель':b.source[1])+'</small>',"focusExample('"+k+"')",'item '+(selected===k?'active':''))).join('')+'<div class="group">Условия</div>'+(edges.map(([a,f,b,g,l,p,label],i)=>btn('<small>'+label+'</small><code>'+preview.boxes[a].display+'.'+f+' = '+preview.boxes[b].display+'.'+g+'</code>','edgeInfo('+i+')','item')).join('')||'<p class="pad sub">Запрос читает одну таблицу без соединений.</p>')+'<div class="group">Просмотр примера не изменяет твою схему.</div>'
 }
-function focusExample(k){selected=k;picked=null;draw();exampleList();let el=$('n_'+k);tx=$('view').clientWidth/2-(el.offsetLeft+el.offsetWidth/2)*scale;ty=$('view').clientHeight/2-(el.offsetTop+el.offsetHeight/2)*scale;transform()}
+function focusExample(k){if(preview.topic)scale=Math.max(scale,Math.min(1,0.9,$('view').clientWidth/300));selected=k;picked=null;draw();exampleList();let el=$('n_'+k);tx=$('view').clientWidth/2-(el.offsetLeft+el.offsetWidth/2)*scale;ty=$('view').clientHeight/2-(el.offsetTop+el.offsetHeight/2)*scale;transform()}
 function exampleInspector(){
+ if(preview.topic)return topicInspector()
  let k=selected,b=preview.boxes[k]
  $('ins').innerHTML='<div class="pad"><h3>'+esc(cardName(k))+'</h3><p class="sub">'+esc(b.source[1])+' '+src(b.source[0])+'</p><b>Поля запроса</b></div>'+b.fields.map(f=>{let x=field(k,f);return '<div class="prop">'+fieldButton(k,x)+'<div>'+esc(x[3])+' '+src(x[4])+'</div></div>'}).join('')+'<div class="pad sub">'+esc(preview.r.description)+'</div>'
  $('ins').scrollTop=0
 }
 function exampleEdge(i){
+ if(preview.topic){
+  const groups=$('wires').querySelectorAll('g')
+  groups.forEach((g,j)=>g.classList.toggle('chosen',j===i))
+ }
  let [a,f,b,g,l,p,label]=edges[i]
  $('ins').innerHTML='<div class="pad">'+btn('К полям','inspect()','mini')+'<h3 class="gap">'+label+'</h3><code>'+esc(cardName(a))+'<br>'+f+' = '+g+'<br>'+esc(cardName(b))+'</code><p class="note">'+(p?'Связь есть в справочнике. '+src(p):'Условие этого запроса. В каталог связей оно не добавлено.')+'</p>'+[field(a,f),field(b,g)].map(x=>'<p>'+esc(x[0])+'<br>'+esc(x[3])+' '+src(x[4])+'</p>').join('')+'</div>'
  $('ins').scrollTop=0
